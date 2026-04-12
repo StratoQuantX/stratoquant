@@ -154,7 +154,7 @@ def plot_price(
 
     fig.suptitle(ticker, fontsize=13, fontweight='600', color=_DARK, y=1.01)
     fig.tight_layout()
-    return fig
+    plt.show()
 
 
 # ── 2. Returns distribution ───────────────────────────────────────────────────────
@@ -229,7 +229,7 @@ def plot_returns(
                  xlabel='Theoretical Quantiles', ylabel='Sample Quantiles')
 
     fig.tight_layout()
-    return fig
+    plt.show()
 
 
 # ── 3. Greek profiles vs spot ─────────────────────────────────────────────────────
@@ -301,7 +301,7 @@ def plot_greeks_profile(
                  xlabel='Spot price (S)',
                  ylabel=greek.capitalize())
     fig.tight_layout()
-    return fig
+    plt.show()
 
 
 # ── 4. Greeks 3D surface ──────────────────────────────────────────────────────────
@@ -374,7 +374,7 @@ def plot_greeks_surface(
     ax.tick_params(labelsize=7)
     ax.legend(fontsize=8)
     fig.tight_layout()
-    return fig
+    plt.show()
 
 
 # ── 5. Vol smile ──────────────────────────────────────────────────────────────────
@@ -469,7 +469,7 @@ def plot_vol_smile(
         title += f'  |  Expiry {expiry}'
     _apply_style(ax, title=title, xlabel='Strike', ylabel='Implied Vol (%)')
     fig.tight_layout()
-    return fig
+    plt.show()
 
 
 # ── 6. Payoff diagram ─────────────────────────────────────────────────────────────
@@ -576,7 +576,7 @@ def plot_payoff(
                  xlabel='Spot Price at Expiry (S_T)',
                  ylabel='P&L')
     fig.tight_layout()
-    return fig
+    plt.show()
 
 
 # ── 7. BS price surface ───────────────────────────────────────────────────────────
@@ -646,7 +646,7 @@ def plot_bs_surface(
     ax.tick_params(labelsize=7)
     ax.legend(fontsize=8)
     fig.tight_layout()
-    return fig
+    plt.show()
 
 
 # ── 8. Portfolio dashboard ────────────────────────────────────────────────────────
@@ -757,4 +757,4 @@ def plot_portfolio(
     plt.setp(ax1.get_xticklabels(), visible=False)
     plt.setp(ax2.get_xticklabels(), visible=False)
     fig.tight_layout()
-    return fig
+    plt.show()
