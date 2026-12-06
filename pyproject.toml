@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stratoquant"
+dynamic = ["version"]
+description = "Quantitative finance library: pricing, greeks, volatility, backtesting, calibration"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Yassine Housseine" }]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scipy>=1.10",
+    "matplotlib>=3.7",
+    "statsmodels>=0.14",
+    "arch>=6.0",
+    "yfinance>=0.2",
+]
+keywords = [
+    "quantitative finance", "options pricing", "black-scholes", "heston", "greeks",
+    "volatility", "backtesting", "garch", "implied volatility", "vol surface", "svi",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Science/Research",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "pytest-cov", "ruff>=0.5"]
+notebook = ["jupyterlab", "plotly>=5.0"]
+
+[project.urls]
+Source = "https://github.com/StratoQuantX/stratoquant"
+Changelog = "https://github.com/StratoQuantX/stratoquant/blob/main/CHANGELOG.md"
+
+[tool.setuptools.dynamic]
+version = { attr = "stratoquant._version.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["stratoquant*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "slow: numerically heavy tests (deselect with -m 'not slow')",
+]
+filterwarnings = ["error::FutureWarning:stratoquant"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "I", "UP"]
+ignore = [
+    "B905",  # zip() without strict=; lengths are checked where it matters
+    "E741",  # 'l'/'O' are conventional names in OHLC code
+]
