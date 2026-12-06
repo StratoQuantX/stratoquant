@@ -24,6 +24,12 @@ the same function names.
 - Packaging moved to `pyproject.toml`; the version lives only in
   `stratoquant/_version.py`. `seaborn` is no longer a dependency. Python 3.10+.
 
+### Documentation
+
+- The README code examples were replaced by `notebooks/`, one runnable notebook
+  per subpackage, on synthetic data. `tests/test_notebooks.py` executes them
+  (marker `notebooks`), so the examples cannot go out of date.
+
 ### Fixed
 
 - `ADX` crashed (`AttributeError: 'numpy.ndarray' object has no attribute 'ewm'`).
