@@ -5,8 +5,9 @@
 Built by [Yassine Housseine](https://github.com/Yaskoi) as part of StratoQuant, a student quantitative research association.
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
-[![Version](https://img.shields.io/badge/version-1.0.3-green)](setup.py)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
+[![Version](https://img.shields.io/github/v/tag/StratoQuantX/stratoquant?label=version)](CHANGELOG.md)
+[![CI](https://github.com/StratoQuantX/stratoquant/actions/workflows/ci.yml/badge.svg)](https://github.com/StratoQuantX/stratoquant/actions/workflows/ci.yml)
 
 ---
 
@@ -53,32 +54,39 @@ Or
 pip install git+https://github.com/StratoQuantX/stratoquant.git # best way at the moment
 ```
 
-**Dependencies:** `numpy`, `pandas`, `scipy`, `matplotlib`, `statsmodels`, `arch`, `yfinance`, `seaborn`
+**Dependencies:** `numpy`, `pandas`, `scipy`, `matplotlib`, `statsmodels`, `arch`, `yfinance`
+
+`import stratoquant` is lightweight: submodules (and matplotlib, statsmodels, arch,
+yfinance) are only loaded when you first use a function that needs them.
 
 Optional extras:
 
 ```bash
-pip install stratoquant[dev]       # pytest, black, mypy
+pip install stratoquant[dev]       # pytest, pytest-cov, ruff
 pip install stratoquant[notebook]  # jupyterlab, plotly
 ```
+
+Upgrading from 1.x? See [CHANGELOG.md](CHANGELOG.md): module paths moved and a few
+functions now return corrected or differently-shaped results.
 
 ---
 
 ## Modules
 
-| Module | Description |
+Every public function is available as `sq.<name>`. The subpackages group them:
+
+| Subpackage | Description |
 |---|---|
-| `pricing` | Black-Scholes, Binomial CRR, Monte Carlo, Heston |
-| `bs_greeks` | 10 Greeks (Delta → Zomma), vectorized over arrays |
-| `volatility` | Implied vol, historical vol, realized vol |
-| `vol_surface` | IV surface construction, SVI fit, arbitrage checks |
-| `calibration` | Heston calibration, GARCH/EGARCH/GJR fitting, OHLCV vol estimators |
-| `stats` | Stationarity tests (ADF, KPSS, PP), Granger causality, normality tests |
-| `portfolio` | Portfolio returns, Sharpe, Sortino, drawdown |
-| `backtesting` | Event-driven backtesting framework + 4 built-in strategies |
-| `data` | Yahoo Finance data fetching, option chains, synthetic GBM data |
-| `plots` | 8 visualization functions (surfaces, smiles, payoffs, dashboards) |
-| `tech_analysis` | 13 technical indicators (RSI, MACD, Bollinger, Ichimoku, ...) |
+| `core` | Shared constants, input validation, return helpers (used by every other package) |
+| `data` | Yahoo Finance prices, returns, option chains, rates; synthetic GBM data |
+| `pricing` | Black-Scholes, 10 vectorized Greeks, binomial CRR, Monte Carlo, Heston |
+| `volatility` | Implied / historical / realized vol, OHLC estimators, SVI, arbitrage checks, `VolSurface` |
+| `calibration` | Heston calibration, GARCH / EGARCH / GJR-GARCH fitting |
+| `stats` | Stationarity (ADF, KPSS, PP), cointegration, Granger causality, normality |
+| `tech_analysis` | 13 causal technical indicators (RSI, MACD, Bollinger, ADX, Ichimoku, ...) |
+| `portfolio` | Performance metrics (Sharpe, Sortino, drawdown, VaR, ...) and portfolio analysis |
+| `backtesting` | Vectorized backtest engine, walk-forward validation, 4 built-in strategies |
+| `plots` | Matplotlib figures (surfaces, smiles, payoffs, dashboards); every function returns a `Figure` |
 
 ---
 
@@ -140,17 +148,23 @@ df['vega'].unstack('T')              # vega surface as matrix
 
 Available Greeks: `delta`, `gamma`, `vega`, `theta`, `rho`, `volga`, `charm`, `vanna`, `speed`, `zomma`.
 
+Conventions: vega, rho, volga, vanna and zomma are per 1 percentage point (÷100);
+theta and charm are per calendar day (÷365).
+
 ### Volatility
 
 ```python
 # Implied volatility from market price (Brent's method)
 sq.implied_volatility(market_price=10.5, S=100, K=100, T=1.0, r=0.05, option_type='call')
 
-# Historical vol (rolling window, annualized)
+# Historical vol: annualized std of the last `window` log returns
 sq.historical_volatility(prices, window=252)
 
-# Realized vol (same, with explicit window)
+# Realized vol: sqrt(252 * mean(r^2)), not demeaned (variance-swap convention)
 sq.realized_volatility(prices, window=21)
+
+# Range-based estimators from OHLC data
+sq.realized_vol_estimators(ohlcv, window=21)  # close_to_close, parkinson, garman_klass, yang_zhang
 ```
 
 ### Implied Volatility Surface
@@ -210,6 +224,10 @@ fig = vs_svi.plot(kind='surface')
 plt.show()
 ```
 
+`get_iv` outside the quoted strike/maturity range uses flat extrapolation and emits a
+`UserWarning`. With `method='svi'`, slices that cannot be fitted are reported with a
+`RuntimeWarning`, and the surface falls back to the spline if none fit.
+
 ### Calibration
 
 ```python
@@ -224,24 +242,20 @@ print(result['params'])      # {'v0': ..., 'kappa': ..., 'theta': ..., 'sigma': 
 print(result['rmse'])
 print(result['feller_ok'])   # 2κθ > σ² check
 
-# GARCH family
-result = sq.fit_garch(returns, model='gjr', dist='studentst', verbose=True)
+# GARCH family (returns_unit: 'decimal', 'percent' or 'auto')
+result = sq.fit_garch(returns, model='gjr', dist='studentst', returns_unit='decimal')
 result['cond_vol'].plot()    # annualized conditional volatility
-result['persistence']        # α + β (+ 0.5γ for GJR)
-result['half_life']          # vol half-life in trading days
-
-# OHLCV realized vol estimators
-vol = sq.realized_vol_estimators(ohlcv, window=21)
-# columns: close_to_close, parkinson, garman_klass, yang_zhang
+result['persistence']        # α+β (GARCH), α+β+γ/2 (GJR), β (EGARCH)
+result['half_life']          # vol half-life in periods
 ```
 
 ### Statistics
 
 ```python
-# Stationarity
+# Stationarity: each returns a dict (test_statistic, p_value, is_stationary, table, ...)
 sq.adf_test(returns)                    # Augmented Dickey-Fuller
 sq.kpss_test(returns)                   # KPSS (opposite H0 to ADF)
-sq.pp_test(returns)                     # Phillips-Perron
+sq.pp_test(returns, verbose=True)       # Phillips-Perron, printing a report
 
 # Cointegration
 sq.cointegration_test(series1, series2)
@@ -251,8 +265,11 @@ result = sq.granger_causality_test(data[['y', 'x']], max_lags=10)
 result['all_pvalues']   # {lag: p-value} for all tested lags
 
 # Normality
-sq.jarque_bera_test(returns, plot=True)
+sq.jarque_bera_test(returns, plot=True)['figure']   # plot is opt-in
 sq.shapiro_wilk_test(returns)
+
+# Performance metrics for any return series
+sq.performance_metrics(returns['AAPL'], risk_free_rate=0.04)
 ```
 
 ### Portfolio Analysis
@@ -287,8 +304,12 @@ results = bt.run()
 bt.summary()     # 14 metrics: Sharpe, Sortino, Calmar, VaR, CVaR, ...
 fig = bt.plot()  # equity curve, drawdown, positions, daily returns
 
-# Walk-forward validation
+# Walk-forward validation: test windows use the training window as indicator history
 oos = bt.walk_forward(train_periods=252, test_periods=63)
+
+# ...optionally re-optimizing parameters on each training window
+oos = bt.walk_forward(252, 63, param_grid={'fast': [10, 20], 'slow': [50, 100]})
+oos.attrs['params']   # parameters chosen per fold
 
 # Custom strategy — just a function with this signature:
 def my_strategy(data: pd.DataFrame, params: dict) -> pd.Series:
@@ -327,6 +348,9 @@ prices = sq.simulate_prices(n_assets=4, ticker_names=['A','B','C','D'], seed=0)
 ```
 
 ### Visualization
+
+Every plot function returns a `matplotlib.figure.Figure` and never calls `plt.show()`:
+display it in a notebook, call `plt.show()` in a script, or `fig.savefig(...)`.
 
 ```python
 # OHLCV candlestick + volume + moving averages
@@ -383,22 +407,41 @@ tenkan, kijun, span_a, span_b, chikou = sq.Ichimoku(ohlcv)
 
 ```
 stratoquant/
-├── LICENSE
-├── README.md
-├── setup.py
-└── stratoquant/
-    ├── __init__.py
-    ├── pricing.py        # BS, Binomial, MC, Heston
-    ├── bs_greeks.py      # 10 Greeks, vectorized
-    ├── volatility.py     # Implied vol, historical vol
-    ├── vol_surface.py    # IV surface, SVI, arbitrage checks
-    ├── calibration.py    # Heston calibration, GARCH, OHLCV estimators
-    ├── stats.py          # ADF, KPSS, PP, Granger, JB, SW
-    ├── portfolio.py      # Portfolio performance analysis
-    ├── backtesting.py    # Backtesting engine + strategies
-    ├── data.py           # Market data (Yahoo Finance) + synthetic
-    ├── plots.py          # Visualization layer
-    └── tech_analysis.py  # Technical indicators
+├── pyproject.toml
+├── CHANGELOG.md
+├── stratoquant/
+│   ├── __init__.py          # lazy public API (sq.<name>)
+│   ├── _version.py          # single source of the version number
+│   ├── core/                # constants, validation, return helpers
+│   ├── data/                # prices, options, rates, info, synthetic
+│   ├── pricing/             # black_scholes, greeks, binomial, monte_carlo, heston
+│   ├── volatility/          # implied, historical, svi, arbitrage, surface
+│   ├── calibration/         # heston, garch
+│   ├── stats/               # stationarity, cointegration, causality, normality
+│   ├── tech_analysis/       # trend, momentum, volatility, volume
+│   ├── portfolio/           # metrics, analysis
+│   ├── backtesting/         # engine, strategies
+│   └── plots/               # style, market, options, volatility, portfolio, backtest
+└── tests/                   # one test module per subpackage + architecture checks
+```
+
+Dependencies flow one way, enforced by `tests/test_architecture.py`:
+
+```
+core ─┬─ data
+      ├─ pricing ── volatility ── calibration
+      ├─ stats
+      ├─ tech_analysis ─┐
+      └─ portfolio ─────┴─ backtesting
+plots (top layer: may use everything; used only lazily by .plot() methods)
+```
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+ruff check .
+pytest                  # add -m "not slow" to skip the Heston calibration test
 ```
 
 ---
@@ -408,3 +451,4 @@ stratoquant/
 Licensed under the [Apache License 2.0](LICENSE).
 
 Copyright 2026 Yassine Housseine
+
